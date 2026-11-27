@@ -163,7 +163,7 @@ int main(int argc, const char *const argv[])
       if (detailedOutput)
         std::cout << "Device found: " << props.get<vk::PhysicalDeviceProperties2>().properties.deviceName << std::endl;
 
-      vk::DispatchLoaderDynamic dll(instance.get(), vkGetInstanceProcAddr, device.get(), vkGetDeviceProcAddr);
+      vk::detail::DispatchLoaderDynamic dll(instance.get(), vkGetInstanceProcAddr, device.get(), vkGetDeviceProcAddr);
 
       auto memoryProperties2 = physicalDevice.getMemoryProperties2();
 
@@ -365,10 +365,10 @@ int main(int argc, const char *const argv[])
       auto result = queue.submit(1, &submitInfo, Fence.get());
 
       if (result != vk::Result::eSuccess)
-        vk::throwResultException(result, "Submitting error");
+        vk::detail::throwResultException(result, "Submitting error");
       result = device->waitForFences(1, &Fence.get(), true, UINT64_MAX);
       if (result != vk::Result::eSuccess)
-        vk::throwResultException(result, "Fence error");
+        vk::detail::throwResultException(result, "Fence error");
 
       auto end = std::chrono::high_resolution_clock::now();
 

@@ -176,7 +176,7 @@ int main(int argc, const char *const argv[])
       if (detailedOutput)
         std::cout << "Device found: " << props.deviceName << std::endl;
 
-      vk::DispatchLoaderDynamic dll(instance.get(), vkGetInstanceProcAddr, device.get(), vkGetDeviceProcAddr);
+      vk::detail::DispatchLoaderDynamic dll(instance.get(), vkGetInstanceProcAddr, device.get(), vkGetDeviceProcAddr);
 
       auto memoryProperties2 = physicalDevice.getMemoryProperties2();
       vk::PhysicalDeviceMemoryProperties const &memoryProperties = memoryProperties2.memoryProperties;
