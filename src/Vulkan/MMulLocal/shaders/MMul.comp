@@ -1,0 +1,61 @@
+#version 450
+#extension GL_EXT_buffer_reference : require
+#extension GL_ARB_gpu_shader_int64 : require
+
+layout(local_size_x_id = 100, local_size_y_id = 101, local_size_z_id = 102) in;
+
+layout(buffer_reference) buffer PointerToFloat { float v; };
+
+layout(set = 0, binding = 0) readonly buffer MatA {
+    PointerToFloat data;
+} matrix_a;
+
+layout(set = 0, binding = 1) readonly buffer MatB {
+    PointerToFloat data;
+} matrix_b;
+
+layout(set = 0, binding = 2) readonly buffer MatOut {
+    PointerToFloat data;
+} matrix_out;
+
+layout(push_constant) uniform PushConstants {
+    uint k; // matrix_a's number of columns and matrix_b's number of rows
+    uint m; // matrix_c's number of rows
+    uint n; // matrix_c's number of columns
+};
+
+shared float localA[gl_WorkGroupSize.y][gl_WorkGroupSize.x];
+shared float localB[gl_WorkGroupSize.y][gl_WorkGroupSize.x];
+
+void main() {
+    uint x = gl_GlobalInvocationID.x;
+    uint y = gl_GlobalInvocationID.y;
+    uint lx = gl_LocalInvocationID.x;
+    uint ly = gl_LocalInvocationID.y;
+    uint64_t APtrInt = uint64_t(matrix_a.data);
+    uint64_t BPtrInt = uint64_t(matrix_b.data);
+
+    float result = 0.0;
+    for (uint i = 0; i < gl_NumWorkGroups.x; ++i) {
+        uint64_t localAPtrInt = APtrInt + ((gl_WorkGroupID.y * gl_WorkGroupSize.y + ly) * n + (i * gl_WorkGroupSize.y + lx)) * 4;
+        PointerToFloat localAPtr = PointerToFloat(localAPtrInt);
+        localA[ly][lx] = localAPtr.v;
+
+        uint64_t localBPtrInt = BPtrInt + ((i * gl_WorkGroupSize.y + ly) * n + (gl_WorkGroupID.x * gl_WorkGroupSize.x + lx)) * 4;
+        PointerToFloat localBPtr = PointerToFloat(localBPtrInt);
+        localB[ly][lx] = localBPtr.v;
+
+        memoryBarrierShared();
+        barrier();
+        
+        for (uint j = 0; j < gl_WorkGroupSize.y; ++j) {
+            result += localA[ly][j] * localB[j][lx];
+        }
+        memoryBarrierShared();
+        barrier();
+    }
+    uint64_t outPtrInt = uint64_t(matrix_out.data);
+    outPtrInt += (y * n + x) * 4;
+    PointerToFloat outPtr = PointerToFloat(outPtrInt);
+    outPtr.v = result;
+}
