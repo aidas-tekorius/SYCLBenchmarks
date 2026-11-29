@@ -181,12 +181,14 @@ int main(int argc, const char *const argv[])
       for (uint32_t k = 0; k < memoryProperties.memoryTypeCount; k++)
       {
         if ((vk::MemoryPropertyFlagBits::eDeviceLocal & memoryProperties.memoryTypes[k].propertyFlags) &&
-            (memorySize * 3ull < memoryProperties.memoryHeaps[memoryProperties.memoryTypes[k].heapIndex].size))
+            (memorySize * 3ull < memoryProperties.memoryHeaps[memoryProperties.memoryTypes[k].heapIndex].size) &&
+            memoryTypeIndexDevice == VK_MAX_MEMORY_TYPES)
         {
           memoryTypeIndexDevice = k;
         }
         if (vk::MemoryPropertyFlagBits::eHostVisible & memoryProperties.memoryTypes[k].propertyFlags && vk::MemoryPropertyFlagBits::eHostCoherent & memoryProperties.memoryTypes[k].propertyFlags &&
-            (memorySize * 3ull < memoryProperties.memoryHeaps[memoryProperties.memoryTypes[k].heapIndex].size) && (extMemProperties.memoryTypeBits & (1 << k)) > 0)
+            (memorySize * 3ull < memoryProperties.memoryHeaps[memoryProperties.memoryTypes[k].heapIndex].size) && (extMemProperties.memoryTypeBits & (1 << k)) > 0 &&
+            memoryTypeIndexStaging == VK_MAX_MEMORY_TYPES)
         {
           memoryTypeIndexStaging = k;
         }
@@ -218,11 +220,20 @@ int main(int argc, const char *const argv[])
       auto memoryBDevice = device->allocateMemoryUnique(deviceMemoryAllocateInfo.get<vk::MemoryAllocateInfo>());
       auto memoryCDevice = device->allocateMemoryUnique(deviceMemoryAllocateInfo.get<vk::MemoryAllocateInfo>());
 
-      auto inA_buffer = device->createBufferUnique(vk::BufferCreateInfo(vk::BufferCreateFlags(), memorySize, vk::BufferUsageFlagBits::eStorageBuffer | vk::BufferUsageFlagBits::eTransferSrc, vk::SharingMode::eExclusive));
+      vk::StructureChain<vk::BufferCreateInfo, vk::ExternalMemoryBufferCreateInfo> bufferCreateInfoA =
+          {vk::BufferCreateInfo(vk::BufferCreateFlags(), memorySize, vk::BufferUsageFlagBits::eStorageBuffer | vk::BufferUsageFlagBits::eTransferSrc, vk::SharingMode::eExclusive),
+           vk::ExternalMemoryBufferCreateInfo(vk::ExternalMemoryHandleTypeFlagBits::eHostAllocationEXT)};
+      auto inA_buffer = device->createBufferUnique(bufferCreateInfoA.get<vk::BufferCreateInfo>());
       device->bindBufferMemory(inA_buffer.get(), memoryA.get(), 0);
-      auto inB_buffer = device->createBufferUnique(vk::BufferCreateInfo(vk::BufferCreateFlags(), memorySize, vk::BufferUsageFlagBits::eStorageBuffer | vk::BufferUsageFlagBits::eTransferSrc, vk::SharingMode::eExclusive));
+      vk::StructureChain<vk::BufferCreateInfo, vk::ExternalMemoryBufferCreateInfo> bufferCreateInfoB =
+          {vk::BufferCreateInfo(vk::BufferCreateFlags(), memorySize, vk::BufferUsageFlagBits::eStorageBuffer | vk::BufferUsageFlagBits::eTransferSrc, vk::SharingMode::eExclusive),
+           vk::ExternalMemoryBufferCreateInfo(vk::ExternalMemoryHandleTypeFlagBits::eHostAllocationEXT)};
+      auto inB_buffer = device->createBufferUnique(bufferCreateInfoB.get<vk::BufferCreateInfo>());
       device->bindBufferMemory(inB_buffer.get(), memoryB.get(), 0);
-      auto outC_buffer = device->createBufferUnique(vk::BufferCreateInfo(vk::BufferCreateFlags(), memorySize, vk::BufferUsageFlagBits::eStorageBuffer | vk::BufferUsageFlagBits::eTransferDst, vk::SharingMode::eExclusive));
+      vk::StructureChain<vk::BufferCreateInfo, vk::ExternalMemoryBufferCreateInfo> bufferCreateInfoC =
+          {vk::BufferCreateInfo(vk::BufferCreateFlags(), memorySize, vk::BufferUsageFlagBits::eStorageBuffer | vk::BufferUsageFlagBits::eTransferDst, vk::SharingMode::eExclusive),
+           vk::ExternalMemoryBufferCreateInfo(vk::ExternalMemoryHandleTypeFlagBits::eHostAllocationEXT)};
+      auto outC_buffer = device->createBufferUnique(bufferCreateInfoC.get<vk::BufferCreateInfo>());
       device->bindBufferMemory(outC_buffer.get(), memoryC.get(), 0);
       auto inA_bufferDevice = device->createBufferUnique(vk::BufferCreateInfo(vk::BufferCreateFlags(), memorySize, vk::BufferUsageFlagBits::eStorageBuffer | vk::BufferUsageFlagBits::eTransferDst | vk::BufferUsageFlagBits::eShaderDeviceAddress, vk::SharingMode::eExclusive));
       device->bindBufferMemory(inA_bufferDevice.get(), memoryADevice.get(), 0);
@@ -257,11 +268,20 @@ int main(int argc, const char *const argv[])
       auto memoryPtrBDevice = device->allocateMemoryUnique(vk::MemoryAllocateInfo(ptrSize, memoryTypeIndexDevice));
       auto memoryPtrCDevice = device->allocateMemoryUnique(vk::MemoryAllocateInfo(ptrSize, memoryTypeIndexDevice));
 
-      auto inPtrA_buffer = device->createBufferUnique(vk::BufferCreateInfo(vk::BufferCreateFlags(), ptrSize, vk::BufferUsageFlagBits::eStorageBuffer | vk::BufferUsageFlagBits::eTransferSrc, vk::SharingMode::eExclusive));
+      vk::StructureChain<vk::BufferCreateInfo, vk::ExternalMemoryBufferCreateInfo> bufferCreateInfoPtrA =
+          {vk::BufferCreateInfo(vk::BufferCreateFlags(), ptrSize, vk::BufferUsageFlagBits::eStorageBuffer | vk::BufferUsageFlagBits::eTransferSrc, vk::SharingMode::eExclusive),
+           vk::ExternalMemoryBufferCreateInfo(vk::ExternalMemoryHandleTypeFlagBits::eHostAllocationEXT)};
+      auto inPtrA_buffer = device->createBufferUnique(bufferCreateInfoPtrA.get<vk::BufferCreateInfo>());
       device->bindBufferMemory(inPtrA_buffer.get(), memoryPtrA.get(), 0);
-      auto inPtrB_buffer = device->createBufferUnique(vk::BufferCreateInfo(vk::BufferCreateFlags(), ptrSize, vk::BufferUsageFlagBits::eStorageBuffer | vk::BufferUsageFlagBits::eTransferSrc, vk::SharingMode::eExclusive));
+      vk::StructureChain<vk::BufferCreateInfo, vk::ExternalMemoryBufferCreateInfo> bufferCreateInfoPtrB =
+          {vk::BufferCreateInfo(vk::BufferCreateFlags(), ptrSize, vk::BufferUsageFlagBits::eStorageBuffer | vk::BufferUsageFlagBits::eTransferSrc, vk::SharingMode::eExclusive),
+           vk::ExternalMemoryBufferCreateInfo(vk::ExternalMemoryHandleTypeFlagBits::eHostAllocationEXT)};
+      auto inPtrB_buffer = device->createBufferUnique(bufferCreateInfoPtrB.get<vk::BufferCreateInfo>());
       device->bindBufferMemory(inPtrB_buffer.get(), memoryPtrB.get(), 0);
-      auto inPtrC_buffer = device->createBufferUnique(vk::BufferCreateInfo(vk::BufferCreateFlags(), ptrSize, vk::BufferUsageFlagBits::eStorageBuffer | vk::BufferUsageFlagBits::eTransferSrc, vk::SharingMode::eExclusive));
+      vk::StructureChain<vk::BufferCreateInfo, vk::ExternalMemoryBufferCreateInfo> bufferCreateInfoPtrC =
+          {vk::BufferCreateInfo(vk::BufferCreateFlags(), ptrSize, vk::BufferUsageFlagBits::eStorageBuffer | vk::BufferUsageFlagBits::eTransferSrc, vk::SharingMode::eExclusive),
+           vk::ExternalMemoryBufferCreateInfo(vk::ExternalMemoryHandleTypeFlagBits::eHostAllocationEXT)};
+      auto inPtrC_buffer = device->createBufferUnique(bufferCreateInfoPtrC.get<vk::BufferCreateInfo>());
       device->bindBufferMemory(inPtrC_buffer.get(), memoryPtrC.get(), 0);
       auto outPtrA_bufferDevice = device->createBufferUnique(vk::BufferCreateInfo(vk::BufferCreateFlags(), ptrSize, vk::BufferUsageFlagBits::eStorageBuffer | vk::BufferUsageFlagBits::eTransferDst, vk::SharingMode::eExclusive));
       device->bindBufferMemory(outPtrA_bufferDevice.get(), memoryPtrADevice.get(), 0);
